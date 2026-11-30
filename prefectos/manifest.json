@@ -2,7 +2,6 @@
   "name": "Reporte de prefectos",
   "short_name": "Prefectos",
   "description": "Registro de inasistencias de maestros",
-  "start_url": "./",
   "display": "standalone",
   "background_color": "#1a237e",
   "theme_color": "#1a237e",
@@ -19,6 +18,5 @@
       "type": "image/png"
     }
   ],
-  "scope": "./",
-  "id": "./"
+  "scope": "./"
 }
