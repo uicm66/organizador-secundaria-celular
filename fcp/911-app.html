@@ -6,14 +6,14 @@
 <title>Plantilla 911.5 — Inicio de curso</title>
 <style>
   :root{
-    --verde:#132A27;
+    --verde:#132746;
     --crema:#EDE2D1;
     --dorado:#D5BF90;
     --olivo:#AF884D;
     --tinta:#231F20;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;color:var(--tinta);background:#eef1f0}
+  html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;color:var(--tinta);background:#edf1f8}
   button{font-family:inherit;cursor:pointer}
 
   /* ─────────── Login ─────────── */
@@ -79,7 +79,7 @@
   .hdrI{position:absolute;left:0;top:0;width:11in;height:.86in;background:var(--verde);color:#fff}
   .hdrI .a{position:absolute;left:.71in;top:.19in;font-size:12pt;font-weight:700}
   .hdrI .b{position:absolute;right:.55in;top:.20in;font-size:11pt;color:var(--dorado)}
-  .hdrI .c{position:absolute;left:.71in;top:.47in;font-size:10.5pt;color:#cfd8d5}
+  .hdrI .c{position:absolute;left:.71in;top:.47in;font-size:10.5pt;color:#cbd7ea}
   .hdrI .d{position:absolute;right:.55in;top:.42in;font-size:16pt;font-weight:700;color:var(--dorado)}
 
   /* Cuerpo de la portada: filas con posicion exacta */
@@ -1031,7 +1031,7 @@ async function dialogoSubirFormato(){
   ov.className = "no-print";
   ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:18px 12px;overflow-y:auto";
   ov.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px 20px;width:100%;max-width:780px;font-size:13px;color:#292524;box-shadow:0 20px 60px rgba(0,0,0,.35)">' +
-    '<h3 style="margin:0 0 8px;color:#0d4f4a;font-size:17px">⬆ Formato del ciclo ' + esc(ciclo) + '</h3>' +
+    '<h3 style="margin:0 0 8px;color:#244674;font-size:17px">⬆ Formato del ciclo ' + esc(ciclo) + '</h3>' +
     '<div id="dlg-cargando" style="color:#57534e">Revisando lo que ya está guardado…</div>' +
     '<div id="dlg-cuerpo" style="display:none"></div>' +
     '</div>';
@@ -1070,12 +1070,12 @@ async function dialogoSubirFormato(){
     '<p style="margin:0 0 6px">Elige los PDF <b>en el orden en que deben aparecer</b> (el primero es el principal cuando reemplazas; los demás quedan como pantallas siguientes).</p>' +
     '<input id="dlg-arch" type="file" accept="application/pdf" multiple style="display:block;margin:10px 0">' +
     '<div id="dlg-lista"></div>' +
-    '<div id="dlg-avance" style="margin-top:10px;font-size:12.5px;color:#0d4f4a;min-height:18px"></div>' +
+    '<div id="dlg-avance" style="margin-top:10px;font-size:12.5px;color:#244674;min-height:18px"></div>' +
     '<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
       '<button id="dlg-limpiar" title="Borra lo capturado en la Plantilla 911 de este ciclo (el formato NO se toca)" style="padding:8px 12px;border:1px solid #fca5a5;border-radius:8px;background:#fef2f2;color:#991b1b;font-weight:600;cursor:pointer">🧹 Empezar de cero (borra lo capturado)</button>' +
       '<span>' +
       '<button id="dlg-cancelar" style="padding:9px 16px;border:1px solid #d6d3d1;border-radius:8px;background:#fff;font-weight:600;cursor:pointer;margin-right:8px">Cancelar</button>' +
-      '<button id="dlg-ok" style="padding:9px 18px;border:none;border-radius:8px;background:#0d4f4a;color:#fff;font-weight:700;cursor:pointer">Convertir y guardar</button>' +
+      '<button id="dlg-ok" style="padding:9px 18px;border:none;border-radius:8px;background:#244674;color:#fff;font-weight:700;cursor:pointer">Convertir y guardar</button>' +
     '</div>';
 
   const lista = cuerpo.querySelector("#dlg-lista");
@@ -1434,14 +1434,14 @@ function mostrarInformePrellenado(r, llenadas, yaTenian){
   ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto";
   const li = (arr) => arr.map((t) => "<li style='margin-bottom:4px'>" + esc(t) + "</li>").join("");
   ov.innerHTML = '<div style="background:#fff;border-radius:14px;padding:20px 22px;width:100%;max-width:720px;font-size:13px;color:#292524;box-shadow:0 20px 60px rgba(0,0,0,.35)">'
-    + '<h3 style="margin:0 0 6px;color:#0d4f4a;font-size:17px">⚙ Prellenado con datos del sistema</h3>'
+    + '<h3 style="margin:0 0 6px;color:#244674;font-size:17px">⚙ Prellenado con datos del sistema</h3>'
     + '<p style="margin:0 0 10px"><b>' + llenadas + ' casillas llenadas</b>' + (yaTenian ? " (" + yaTenian + " ya tenían un dato escrito y NO se tocaron)" : "") + '. Ya quedó guardado. Revisa cada pantalla y corrige lo que haga falta: todo se puede cambiar.</p>'
-    + '<div style="font-weight:700;color:#0d4f4a;margin-top:10px">Qué se llenó</div><ul style="margin:6px 0 0 18px;padding:0">'
+    + '<div style="font-weight:700;color:#244674;margin-top:10px">Qué se llenó</div><ul style="margin:6px 0 0 18px;padding:0">'
     + li(r.informe.map((i) => (i.hoja ? "Hoja " : "Pantalla ") + i.pantalla + ": " + i.texto)) + '</ul>'
     + '<div style="font-weight:700;color:#92400e;margin-top:12px">Revisa con cuidado</div><ul style="margin:6px 0 0 18px;padding:0">' + li(r.avisos) + '</ul>'
     + '<div style="font-weight:700;color:#57534e;margin-top:12px">Quedó en blanco (el sistema no tiene ese dato)</div>'
     + '<p style="margin:6px 0 0">Hablantes de lengua indígena, afrodescendientes, discapacidad, trastornos, aptitudes sobresalientes y otras condiciones; alumnos que vienen de otra escuela y de primaria (general/indígena); USAER; reprobados, regularizados e irregulares; docentes por grado; tutores y subdirector; lugar de residencia; aulas; idiomas, libros y oficialización; y los datos de identificación que no están en Configuración General.</p>'
-    + '<div style="margin-top:14px;text-align:right"><button id="informe-cerrar" style="padding:9px 18px;border:none;border-radius:8px;background:#0d4f4a;color:#fff;font-weight:600;cursor:pointer">Entendido</button></div>'
+    + '<div style="margin-top:14px;text-align:right"><button id="informe-cerrar" style="padding:9px 18px;border:none;border-radius:8px;background:#244674;color:#fff;font-weight:600;cursor:pointer">Entendido</button></div>'
     + '</div>';
   document.body.appendChild(ov);
   document.getElementById("informe-cerrar").onclick = () => ov.remove();

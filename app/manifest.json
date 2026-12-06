@@ -4,8 +4,8 @@
   "description": "Sistema de control escolar",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#faf8f4",
-  "theme_color": "#0d4f4a",
+  "background_color": "#f4f5fc",
+  "theme_color": "#244674",
   "orientation": "portrait",
   "icons": [
     {
