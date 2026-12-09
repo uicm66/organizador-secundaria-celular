@@ -1,1 +1,1 @@
-export function initCargaDocentePDF(_0x1a5f2e){return{};}
+export function initCargaDocentePDF(_0x442691){return{};}
