@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Página estática: no guarda ni envía nada a ningún servidor. Todo (escuela, sesiones y WhatsApp) llega en la parte del enlace que va después
+     del «#», que el navegador no manda por internet. La respuesta la envía cada quien por su WhatsApp. No escribir aquí datos de ninguna escuela. -->
+<title>Formulario de Consejo Técnico Escolar</title>
+<style>
+  :root { --verde:#0d4f4a; --fondo:#f5f1e8; --borde:#e7e1d4; --texto:#292524; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--fondo); color:var(--texto); }
+  header { background:var(--verde); color:white; padding:18px 16px; text-align:center; }
+  header h1 { margin:0 0 4px; font-size:17px; }
+  header p { margin:0; font-size:13px; opacity:.9; }
+  main { max-width:640px; margin:0 auto; padding:16px 16px 110px; }
+  .caja { background:white; border:1px solid var(--borde); border-radius:14px; padding:14px; margin-bottom:12px; }
+  label.t { display:block; font-size:13px; font-weight:700; margin-bottom:6px; }
+  input[type=text] { width:100%; padding:12px; border:1px solid var(--borde); border-radius:10px; font-size:16px; }
+  .nota { font-size:12px; color:#78716c; margin-top:6px; }
+  .ses h2 { margin:0; font-size:15px; color:var(--verde); }
+  .ses .fecha { font-size:13px; color:#57534e; margin-bottom:10px; }
+  .opciones { display:flex; gap:8px; }
+  .opciones button { flex:1; padding:13px 8px; border-radius:10px; border:2px solid var(--borde); background:white; font-size:14px; font-weight:700; cursor:pointer; color:#57534e; }
+  .opciones button.fcp.on { background:#dcfce7; border-color:#16a34a; color:#166534; }
+  .opciones button.otra.on { background:#fef3c7; border-color:#d97706; color:#92400e; }
+  .escuela { margin-top:8px; display:none; }
+  .escuela.ver { display:block; }
+  .barra { position:fixed; left:0; right:0; bottom:0; background:white; border-top:1px solid var(--borde); padding:10px 16px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .barra button { flex:1 1 200px; max-width:300px; padding:14px; border-radius:12px; border:none; font-size:15px; font-weight:800; cursor:pointer; }
+  .wa { background:#16a34a; color:white; }
+  .cp { background:white; color:var(--verde); border:2px solid var(--verde) !important; }
+  .msg { text-align:center; font-size:13px; padding:8px; }
+  .err { color:#b91c1c; font-weight:700; }
+  .ok { color:#166534; font-weight:700; }
+  pre { white-space:pre-wrap; word-break:break-all; background:#f5f5f4; padding:10px; border-radius:8px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">Consejo Técnico Escolar</h1>
+  <p id="sub"></p>
+</header>
+<main id="app"></main>
+
+<script>
+(function () {
+  var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  var DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+  var app = document.getElementById("app");
+  var datos = null;
+  var elecciones = {}; // fecha -> { tipo: "F"|"O", escuela: "" }
+
+  function limpiar(t) { return String(t || "").replace(/[|;=:\r\n]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function esc(t) { return String(t == null ? "" : t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function fechaLarga(f) {
+    var p = f.split("-");
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    var t = DIAS[d.getDay()] + " " + (+p[2]) + " de " + MESES[+p[1] - 1] + " de " + p[0];
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  // Enlace corto (v=2): #v=2&c=2026-2027&s=0925.1,1030.2&o=ESC1~ESC2&w=52999...
+  //   s = MMDD.N (N = numero de sesion ordinaria) o MMDD_Etiqueta
+  //   El anio de cada fecha se deduce del ciclo (agosto-diciembre = primer
+  //   anio, enero-julio = segundo). Tambien se aceptan los enlaces largos
+  //   anteriores (#d=base64).
+  function decodificar() {
+    var raw = (location.hash || "").replace(/^#/, "");
+    try {
+      if (/^d=/.test(raw)) {
+        var h = raw.replace(/^d=/, "").replace(/-/g, "+").replace(/_/g, "/");
+        while (h.length % 4) h += "=";
+        return JSON.parse(decodeURIComponent(escape(atob(h))));
+      }
+      var q = new URLSearchParams(raw);
+      var ciclo = q.get("c") || "";
+      var anios = ciclo.split("-");
+      var a1 = parseInt(anios[0], 10), a2 = parseInt(anios[1], 10) || a1 + 1;
+      if (!a1 || !q.get("s")) return null;
+      var ses = q.get("s").split(",").filter(Boolean).map(function (it) {
+        var m = /^(\d{2})(\d{2})(?:\.(\d+)|_(.+))?$/.exec(it);
+        if (!m) return null;
+        var mes = parseInt(m[1], 10), dia = parseInt(m[2], 10);
+        var anio = mes >= 8 ? a1 : a2;
+        var iso = anio + "-" + m[1] + "-" + m[2];
+        var etiqueta = m[3] ? "Sesión " + m[3] + " Ordinaria" : (m[4] ? decodeURIComponent(m[4]) : "Sesión");
+        return [iso, etiqueta];
+      }).filter(Boolean);
+      return {
+        c: ciclo, e: q.get("e") || "", g: q.get("g") || "",
+        w: q.get("w") || "", o: q.get("o") ? q.get("o").split("~") : [], s: ses
+      };
+    } catch (e) { return null; }
+  }
+
+  datos = decodificar();
+  if (!datos || !datos.s || !datos.s.length) {
+    app.innerHTML = "<div class='caja'><p class='err'>Este enlace no es válido o está incompleto.</p><p>Pide al director/a que te envíe de nuevo el enlace del formulario.</p></div>";
+    return;
+  }
+  document.getElementById("titulo").textContent = datos.e || "Consejo Técnico Escolar";
+  document.getElementById("sub").textContent = "Consejo Técnico Escolar — ciclo " + (datos.c || "");
+  document.title = "Formulario CTE " + (datos.c || "");
+  // Nombre corto de la escuela (siglas); es lo que se escribe en la respuesta y lo que la app reconoce como «viene a esta escuela».
+  var nombreSede = limpiar(datos.g) || "Esta escuela";
+
+  var h = "";
+  h += "<div class='caja'><label class='t' for='nombre'>Tu nombre completo</label>";
+  h += "<input type='text' id='nombre' autocomplete='name' placeholder='Como aparece en tu nómina' style='text-transform:uppercase'>";
+  h += "<div class='nota'>Elige, para cada sesión, si la tomarás en <b>" + esc(datos.g ? nombreSede : "esta escuela") + "</b> o en <b>otra escuela</b> (y escribe cuál).</div></div>";
+  datos.s.forEach(function (s, i) {
+    h += "<div class='caja ses' id='ses" + i + "'><h2>" + esc(s[1] || "Sesión") + "</h2><div class='fecha'>" + esc(fechaLarga(s[0])) + "</div>";
+    h += "<div class='opciones'><button type='button' class='fcp' data-i='" + i + "' data-t='F'>🏫 " + esc(nombreSede) + "</button><button type='button' class='otra' data-i='" + i + "' data-t='O'>Otra escuela</button></div>";
+    h += "<div class='escuela' id='esc" + i + "'><input type='text' id='escin" + i + "' list='escuelas' autocomplete='off' placeholder='¿En qué escuela? (elige de la lista o escribe)' style='text-transform:uppercase'></div></div>";
+  });
+  h += "<datalist id='escuelas'>" + (datos.o || []).map(function (n) { return "<option value=\"" + esc(n) + "\">"; }).join("") + "</datalist>";
+  h += "<div id='resultado'></div>";
+  app.innerHTML = h;
+
+  var barra = document.createElement("div");
+  barra.className = "barra";
+  barra.innerHTML = "<button class='wa' id='bWa'>📲 Enviar por WhatsApp</button><button class='cp' id='bCopiar'>📋 Copiar mi respuesta</button>";
+  document.body.appendChild(barra);
+
+  app.addEventListener("click", function (ev) {
+    var b = ev.target.closest("button[data-i]");
+    if (!b) return;
+    var i = +b.getAttribute("data-i");
+    var f = datos.s[i][0];
+    var t = b.getAttribute("data-t");
+    elecciones[f] = elecciones[f] || { tipo: "", escuela: "" };
+    elecciones[f].tipo = t;
+    var box = document.getElementById("ses" + i);
+    box.querySelector(".fcp").classList.toggle("on", t === "F");
+    box.querySelector(".otra").classList.toggle("on", t === "O");
+    var ec = document.getElementById("esc" + i);
+    ec.classList.toggle("ver", t === "O");
+    if (t === "O") document.getElementById("escin" + i).focus();
+  });
+
+  function armar() {
+    var nombre = limpiar(document.getElementById("nombre").value).toUpperCase();
+    var res = document.getElementById("resultado");
+    if (!nombre || nombre.split(" ").length < 2) { res.innerHTML = "<p class='msg err'>Escribe tu nombre completo.</p>"; document.getElementById("nombre").focus(); return null; }
+    var partes = [];
+    var lineas = [];
+    var nF = 0, nO = 0;
+    for (var i = 0; i < datos.s.length; i++) {
+      var f = datos.s[i][0];
+      var el = elecciones[f];
+      if (!el || !el.tipo) { res.innerHTML = "<p class='msg err'>Falta elegir dónde tomarás: " + esc(datos.s[i][1] || fechaLarga(f)) + ".</p>"; document.getElementById("ses" + i).scrollIntoView({ behavior: "smooth", block: "center" }); return null; }
+      var p = f.split("-");
+      var dsem = DIAS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
+      var fechaCorta = dsem.charAt(0).toUpperCase() + dsem.slice(1, 3) + " " + (+p[2]) + " " + MESES[+p[1] - 1].slice(0, 3) + " " + p[0];
+      var etq = (i + 1) + ". " + (datos.s[i][1] || "Sesión") + " · " + fechaCorta + ": ";
+      if (el.tipo === "F") { partes.push(f + "=F"); lineas.push(etq + "✅ " + nombreSede); nF++; }
+      else {
+        var esc2 = limpiar(document.getElementById("escin" + i).value).toUpperCase();
+        if (!esc2) { res.innerHTML = "<p class='msg err'>Escribe el nombre de la otra escuela en: " + esc(datos.s[i][1] || fechaLarga(f)) + ".</p>"; document.getElementById("escin" + i).focus(); return null; }
+        partes.push(f + "=O:" + esc2);
+        lineas.push(etq + "🔶 " + esc2); nO++;
+      }
+    }
+    res.innerHTML = "";
+    // Mensaje legible para quien lo recibe; la app lo lee tal cual (linea
+    // "Docente:" y una linea por sesion con su fecha).
+    var texto = "📋 CONSEJO TÉCNICO ESCOLAR " + limpiar(datos.c) + "\n" +
+      "👤 Docente: " + nombre + "\n\n" +
+      lineas.join("\n") + "\n\n" +
+      "✅ " + nombreSede + ": " + nF + "   🔶 Otra escuela: " + nO;
+    return { nombre: nombre, texto: texto };
+  }
+
+  document.getElementById("bWa").addEventListener("click", function () {
+    var r = armar();
+    if (!r) return;
+    var num = String(datos.w || "").replace(/\D/g, "");
+    var url = "https://wa.me/" + num + "?text=" + encodeURIComponent(r.texto);
+    document.getElementById("resultado").innerHTML = "<p class='msg ok'>Se abrirá WhatsApp: solo presiona enviar.</p>";
+    window.location.href = url;
+  });
+  document.getElementById("bCopiar").addEventListener("click", function () {
+    var r = armar();
+    if (!r) return;
+    var res = document.getElementById("resultado");
+    function listo() { res.innerHTML = "<p class='msg ok'>Respuesta copiada. Pégala en un mensaje y envíala al director/a.</p><pre>" + esc(r.texto) + "</pre>"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(r.texto).then(listo, function () { res.innerHTML = "<p class='msg'>Copia este texto y envíalo:</p><pre>" + esc(r.texto) + "</pre>"; });
+    } else {
+      res.innerHTML = "<p class='msg'>Copia este texto y envíalo:</p><pre>" + esc(r.texto) + "</pre>";
+    }
+  });
+})();
+</script>
+</body>
+</html>
