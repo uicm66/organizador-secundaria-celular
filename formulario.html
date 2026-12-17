@@ -39,6 +39,19 @@
   .trio .no:checked + span { background: #b91c1c; border-color: #b91c1c; color: #fff; }
   .trio .na:checked + span { background: #57534e; border-color: #57534e; color: #fff; }
   .tarea textarea { margin-top: 8px; }
+  .tarjeta.nota { margin: 0 0 12px; }
+  .paso { position: sticky; top: 0; z-index: 5; padding: 12px 16px; box-shadow: 0 2px 8px rgba(15, 23, 42, .08); }
+  .paso b { display: block; font-size: 17px; color: #244674; }
+  .paso span { font-size: 13px; color: #57534e; }
+  .barra { height: 8px; background: #e2e8f0; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  .barra div { height: 100%; background: #047857; }
+  .pie { display: flex; gap: 10px; }
+  .pie button:first-child { flex: 0 0 36%; background: #fff; color: #244674; border: 1px solid #244674; }
+  .repaso { display: flex; gap: 10px; align-items: center; border-top: 1px solid #e2e8f0; padding: 10px 0; }
+  .repaso > div { flex: 1; font-size: 15px; }
+  .repaso small { display: block; font-size: 13px; color: #57534e; }
+  .repaso small.malo { color: #b91c1c; font-weight: 600; }
+  .repaso button { width: auto; font-size: 14px; padding: 10px 12px; background: #fff; color: #244674; border: 1px solid #cbd5e1; }
   button.suave { background: #f1f5f9; color: #1f2937; border: 1px solid #cbd5e1; font-size: 14px; padding: 11px; margin-bottom: 10px; }
   a.whats { display: block; background: #15803d; color: #fff; font-weight: 700; font-size: 17px; padding: 16px; border-radius: 12px; text-decoration: none; margin-top: 14px; }
   .aviso { text-align: center; font-size: 15px; line-height: 1.5; }
@@ -139,7 +152,8 @@
   function pintar() {
     document.title = def.titulo;
     app.textContent = "";
-    app.appendChild(encabezado());
+    var arriba = encabezado();
+    app.appendChild(arriba);
     if (Date.now() >= cierre) { app.appendChild(el("div", { class: "tarjeta aviso", text: "Este formulario ya cerró." })); return; }
 
     var yaEnviado = null;
@@ -222,9 +236,42 @@
       }
       return def.preguntas.length - 1;
     }
+    // ── Ventanas (solo en formularios de tareas): 0 = nombre, luego las áreas, y la última para revisar y enviar ──
+    // Un área larga va sola; las cortas se juntan mientras no pasen de 8 tareas.
+    var conTareas = false, paso = 0, ventanas = [], deRepaso = false;
+    (function () {
+      var suma = 0;
+      def.preguntas.forEach(function (p, i) {
+        if (p.tipo !== "tareas") return;
+        if (!ventanas.length || suma + p.opciones.length > 8) { ventanas.push([]); suma = 0; }
+        ventanas[ventanas.length - 1].push(i); suma += p.opciones.length;
+      });
+    })();
+    function ultimoPaso() { return ventanas.length + 1; }
+    function enVentana(i) {
+      if (!conTareas) return true;
+      if (def.preguntas[i].tipo === "tareas") return paso > 0 && paso < ultimoPaso() && ventanas[paso - 1].indexOf(i) !== -1;
+      return paso === ultimoPaso(); // lo demás (desperfectos, material…) se pregunta al final
+    }
+    function pasoDe(i) { for (var k = 0; k < ventanas.length; k++) if (ventanas[k].indexOf(i) !== -1) return k + 1; return ultimoPaso(); }
+    // Primera tarea sin marcar o sin motivo de un área (-1 si está completa).
+    function faltaEn(i) {
+      var p = def.preguntas[i], v = valorDe(i);
+      for (var k = 0; k < v.length; k++) if (v[k].e ? (v[k].e === "no" && !v[k].m) : p.obligatoria) return k;
+      return -1;
+    }
+    function senalar(i, k) {
+      form.querySelectorAll(".tarea").forEach(function (t) { t.classList.remove("falta"); });
+      var t = form.querySelector("[data-t='" + i + "_" + k + "']"), p = def.preguntas[i];
+      t.classList.add("falta");
+      error.textContent = (valorDe(i)[k].e ? "Escribe el motivo: " : "Falta marcar: ") + p.opciones[k];
+      t.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    function cuantas(i) { var n = { si: 0, no: 0, na: 0 }; valorDe(i).forEach(function (x) { if (x.e) n[x.e]++; }); return n; }
+
     function ajustar() {
       var u = ultimaVisible();
-      bloques.forEach(function (b, i) { b.style.display = i <= u ? "" : "none"; });
+      bloques.forEach(function (b, i) { b.style.display = i <= u && enVentana(i) ? "" : "none"; });
       form.querySelectorAll(".tarea").forEach(function (t) {
         t.querySelector("textarea").style.display = t.querySelector("input.no").checked ? "" : "none";
         if (t.querySelector("input:checked")) t.classList.remove("falta");
@@ -233,15 +280,15 @@
     form.addEventListener("change", ajustar);
 
     // Los formularios de tareas son largos: lo marcado se guarda en el teléfono para seguir después.
-    var LLAVE = "avance_" + formId, conTareas = def.preguntas.some(function (p) { return p.tipo === "tareas"; });
+    var LLAVE = "avance_" + formId; conTareas = def.preguntas.some(function (p) { return p.tipo === "tareas"; });
     function guardarAvance() {
-      if (!conTareas) return;
-      try { localStorage.setItem(LLAVE, JSON.stringify({ nombre: nombre.value, v: def.preguntas.map(function (p, i) { return valorDe(i); }) })); } catch (e) {}
+      try { localStorage.setItem(LLAVE, JSON.stringify({ nombre: nombre.value, paso: paso, v: def.preguntas.map(function (p, i) { return valorDe(i); }) })); } catch (e) {}
     }
     if (conTareas) {
       try {
         var av = yaEnviado ? null : JSON.parse(localStorage.getItem(LLAVE) || "null");
         if (av) {
+          paso = Number(av.paso) || 0;
           if (def.personas.indexOf(av.nombre) !== -1) nombre.value = av.nombre;
           def.preguntas.forEach(function (p, i) {
             var v = av.v[i];
@@ -257,8 +304,7 @@
       } catch (e) {}
       form.addEventListener("change", guardarAvance);
       form.addEventListener("input", guardarAvance);
-      form.insertBefore(el("div", { class: "tarjeta nota", text: "Puedes ir marcando durante el día: lo que llevas se guarda en este teléfono. Toca «Enviar» solo cuando termines." }), form.firstChild);
-      ajustar();
+      form.insertBefore(el("div", { class: "tarjeta nota", text: "Son pocas tareas por ventana. Marca todas y toca «Siguiente». Lo que llevas se guarda en este teléfono, así que puedes salir y seguir después. Al final revisas y envías." }), form.firstChild);
     }
 
     var error = el("p", { class: "error", role: "alert" });
@@ -266,32 +312,99 @@
     form.appendChild(error);
     form.appendChild(boton);
 
+    if (conTareas) {
+      var titulo = el("b"), cuenta = el("span"), relleno = el("div"), marco = el("div", { class: "tarjeta paso" }, [titulo, cuenta, el("div", { class: "barra" }, [relleno])]);
+      var repaso = el("div", { class: "tarjeta" });
+      var atras = el("button", { type: "button", text: "← Atrás" }), sigue = el("button", { type: "button", text: "Siguiente →" });
+      var inicio = Array.prototype.filter.call(form.children, function (x) { return bloques.indexOf(x) === -1 && x !== error && x !== boton; });
+      form.insertBefore(marco, form.firstChild);
+      form.insertBefore(repaso, bloques[0]);
+      form.insertBefore(el("div", { class: "pie" }, [atras, sigue, boton]), null);
+
+      var contar = function () {
+        if (paso < 1 || paso >= ultimoPaso()) return;
+        var total = 0, van = 0;
+        ventanas[paso - 1].forEach(function (i) { var n = cuantas(i); van += n.si + n.no + n.na; total += def.preguntas[i].opciones.length; });
+        cuenta.textContent = "Ventana " + paso + " de " + ventanas.length + " · " + (van < total ? "llevas " + van + " de " + total : "✓ completa");
+      };
+      var pintarPaso = function () {
+        var fin = ultimoPaso();
+        paso = Math.max(0, Math.min(paso, fin));
+        arriba.style.display = paso ? "none" : "";
+        inicio.forEach(function (x) { x.style.display = paso ? "none" : ""; });
+        marco.style.display = paso ? "" : "none";
+        repaso.style.display = paso === fin ? "" : "none";
+        relleno.style.width = Math.round(paso / fin * 100) + "%";
+        titulo.textContent = paso === fin ? "Revisa y envía" : paso ? ventanas[paso - 1].map(function (i) { return def.preguntas[i].texto; }).join(" · ") : "";
+        cuenta.textContent = paso === fin ? "Último paso" : "";
+        atras.style.display = paso ? "" : "none";
+        sigue.style.display = paso < fin ? "" : "none";
+        sigue.textContent = !paso ? "Empezar →" : deRepaso ? "Volver a revisar" : "Siguiente →";
+        boton.style.display = paso === fin ? "" : "none";
+        error.textContent = "";
+        if (paso === fin) {
+          repaso.textContent = "";
+          repaso.appendChild(el("div", { class: "rotulo", text: nombre.value }));
+          def.preguntas.forEach(function (p, i) {
+            if (p.tipo !== "tareas") return;
+            var n = cuantas(i), falta = faltaEn(i) >= 0;
+            var dice = falta ? "Falta completar" : n.si + n.no ? n.si + " hechas" + (n.no ? " · " + n.no + " que no pude" : "") + (n.na ? " · " + n.na + " no me tocan" : "") : "No me toca esta área";
+            var ir = el("button", { type: "button", text: "Cambiar", "aria-label": "Cambiar " + p.texto });
+            ir.addEventListener("click", function () { deRepaso = true; mover(pasoDe(i)); });
+            repaso.appendChild(el("div", { class: "repaso" }, [el("div", {}, [el("span", { text: p.texto }), el("small", { class: falta || n.no ? "malo" : "", text: dice })]), ir]));
+          });
+        }
+        ajustar();
+        contar();
+      };
+      // Cada ventana queda en el historial: el botón «atrás» del teléfono regresa a la anterior y no cierra el formulario.
+      var mover = function (n, sinHistorial) {
+        paso = n;
+        pintarPaso();
+        if (!yaEnviado || paso) guardarAvance();
+        if (!sinHistorial) try { history.pushState({ paso: paso }, ""); } catch (e) {}
+        window.scrollTo(0, 0);
+      };
+      window.addEventListener("popstate", function (ev) { if (form.isConnected) { deRepaso = false; mover((ev.state && ev.state.paso) || 0, true); } });
+      atras.addEventListener("click", function () { deRepaso = false; mover(paso - 1); });
+      sigue.addEventListener("click", function () {
+        error.textContent = "";
+        if (!paso) {
+          nombre.classList.remove("falta");
+          if (!nombre.value) { nombre.classList.add("falta"); error.textContent = "Elige tu nombre."; nombre.focus(); return; }
+          if (curp && curp.value.replace(/[^A-Za-z0-9]/g, "").length !== 18) { curp.classList.add("falta"); error.textContent = "Revisa tu CURP: son 18 letras y números."; curp.focus(); return; }
+        } else {
+          var v = ventanas[paso - 1];
+          for (var a = 0; a < v.length; a++) { var k = faltaEn(v[a]); if (k >= 0) return senalar(v[a], k); }
+        }
+        var vuelve = deRepaso; deRepaso = false;
+        mover(vuelve ? ultimoPaso() : paso + 1);
+      });
+      form.addEventListener("change", function () { contar(); if (!form.querySelector(".tarea.falta")) error.textContent = ""; });
+      if (!nombre.value) paso = 0;
+      try { history.replaceState({ paso: paso }, ""); } catch (e) {}
+      pintarPaso();
+    }
+
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       error.textContent = "";
       nombre.classList.remove("falta");
       bloques.forEach(function (b) { b.classList.remove("falta"); });
+      if (conTareas && !nombre.value) mover(0);
       if (!nombre.value) { nombre.classList.add("falta"); error.textContent = "Elige tu nombre."; nombre.focus(); return; }
       var miCurp = "";
       if (curp) {
         curp.classList.remove("falta");
         miCurp = curp.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-        if (!/^[A-Z]{4}\d{6}[A-Z]{6}[A-Z0-9]\d$/.test(miCurp)) { curp.classList.add("falta"); error.textContent = "Revisa tu CURP: son 18 letras y números."; curp.focus(); return; }
+        if (!/^[A-Z]{4}\d{6}[A-Z]{6}[A-Z0-9]\d$/.test(miCurp)) { curp.classList.add("falta"); if (conTareas) mover(0); error.textContent = "Revisa tu CURP: son 18 letras y números."; curp.focus(); return; }
       }
       var u = ultimaVisible(), r = {};
       for (var i = 0; i <= u; i++) {
         var p = def.preguntas[i], v = valorDe(i);
         if (p.tipo === "tareas") {
-          var mal = -1;
-          form.querySelectorAll(".tarea").forEach(function (t) { t.classList.remove("falta"); });
-          for (var k = 0; k < v.length && mal < 0; k++) if (v[k].e ? (v[k].e === "no" && !v[k].m) : p.obligatoria) mal = k;
-          if (mal >= 0) {
-            var t = form.querySelector("[data-t='" + i + "_" + mal + "']");
-            t.classList.add("falta");
-            error.textContent = (v[mal].e ? "Escribe el motivo: " : "Falta marcar: ") + p.opciones[mal] + " (" + p.texto + ")";
-            t.scrollIntoView({ behavior: "smooth", block: "center" });
-            return;
-          }
+          var mal = faltaEn(i);
+          if (mal >= 0) { mover(pasoDe(i)); senalar(i, mal); return; }
         }
         if (p.obligatoria && (!v || !v.length)) {
           bloques[i].classList.add("falta");
