@@ -191,6 +191,22 @@
         caja.appendChild(renglon("Lo que escribieron", escritas));
         return;
       }
+      if (p.tipo === "tareas") {
+        var pend = [], bien = [], noToca = [];
+        si.forEach(function (x) {
+          var v = x.ultima.r[p.id], hay = { si: 0, no: 0 };
+          (Array.isArray(v) ? v : []).forEach(function (t, i) {
+            if (!t || !(t.e in hay)) return;
+            hay[t.e]++;
+            if (t.e === "no") pend.push(x.nombre + ": " + p.opciones[i] + " — " + (t.m || "sin motivo"));
+          });
+          if (!hay.no) (hay.si ? bien : noToca).push(x.nombre);
+        });
+        caja.appendChild(renglon("No pudieron", pend));
+        caja.appendChild(renglon("Hicieron todo lo que les toca", bien));
+        caja.appendChild(renglon("No les toca esta área", noToca));
+        return;
+      }
       p.opciones.forEach(function (o) {
         var quienes = si.filter(function (x) { var v = x.ultima.r[p.id]; return Array.isArray(v) ? v.indexOf(o) !== -1 : v === o; });
         caja.appendChild(renglon(o, quienes.map(function (x) { return x.nombre; })));

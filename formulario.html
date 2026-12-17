@@ -27,6 +27,20 @@
   button { width: 100%; font: inherit; font-size: 17px; font-weight: 700; padding: 15px; border: 0; border-radius: 12px; background: #244674; color: #fff; cursor: pointer; }
   button:disabled { opacity: .6; }
   .falta { border-color: #dc2626; }
+  .tarea { border-top: 1px solid #e2e8f0; padding: 12px 0; }
+  .tarea > div:first-child { font-size: 16px; margin-bottom: 8px; }
+  .tarea.falta { background: #fef2f2; outline: 2px solid #dc2626; outline-offset: 2px; border-radius: 6px; }
+  .trio { display: flex; gap: 8px; }
+  .trio label { flex: 1; position: relative; }
+  .trio input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .trio span { display: block; text-align: center; font-size: 15px; font-weight: 600; padding: 12px 4px; border: 1px solid #cbd5e1; border-radius: 10px; }
+  .trio input:focus-visible + span { outline: 3px solid #93c5fd; }
+  .trio .si:checked + span { background: #047857; border-color: #047857; color: #fff; }
+  .trio .no:checked + span { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+  .trio .na:checked + span { background: #57534e; border-color: #57534e; color: #fff; }
+  .tarea textarea { margin-top: 8px; }
+  button.suave { background: #f1f5f9; color: #1f2937; border: 1px solid #cbd5e1; font-size: 14px; padding: 11px; margin-bottom: 10px; }
+  a.whats { display: block; background: #15803d; color: #fff; font-weight: 700; font-size: 17px; padding: 16px; border-radius: 12px; text-decoration: none; margin-top: 14px; }
   .aviso { text-align: center; font-size: 15px; line-height: 1.5; }
   .error { color: #b91c1c; font-weight: 600; font-size: 14px; text-align: center; margin: 0 0 10px; }
 </style>
@@ -98,6 +112,30 @@
     ]);
   }
 
+  // Resumen para mandar por WhatsApp: lo que no pudo va completo; lo hecho, contado por área.
+  function resumen(datos) {
+    var t = ["*" + def.titulo + "*", datos.nombre, new Date().toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })];
+    var hice = [], no = [], otros = [];
+    def.preguntas.forEach(function (p) {
+      var v = datos.r[p.id];
+      if (p.tipo === "tareas") {
+        var si = 0, pend = 0;
+        (v || []).forEach(function (x, i) {
+          if (x.e === "si") si++;
+          if (x.e === "no") { pend++; no.push("▫️ " + p.opciones[i] + " (" + p.texto + "). Motivo: " + x.m); }
+        });
+        if (si + pend) hice.push("▫️ " + p.texto + ": " + si + " de " + (si + pend));
+      } else if (v && v.length) otros.push("*" + p.texto + "*\n" + (Array.isArray(v) ? v.join(", ") : v));
+    });
+    if (hice.length) t.push("", "✅ *Lo que hice*", hice.join("\n"));
+    if (hice.length || no.length) t.push("", "❌ *Lo que no pude hacer*", no.length ? no.join("\n") : "Nada, terminé todo.");
+    if (otros.length) t.push("", otros.join("\n\n"));
+    return t.join("\n");
+  }
+  function botonWhats(texto) {
+    return el("a", { class: "whats", href: "https://wa.me/" + def.whats + "?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener noreferrer", text: "📲 Mandar mi resultado por WhatsApp" });
+  }
+
   function pintar() {
     document.title = def.titulo;
     app.textContent = "";
@@ -110,7 +148,14 @@
     var form = el("form", { novalidate: "novalidate" });
     var nombre = el("select", { id: "nombre" }, [el("option", { value: "", text: "Elige tu nombre…" })]);
     def.personas.forEach(function (n) { nombre.appendChild(el("option", { value: n, text: n })); });
-    if (yaEnviado) form.appendChild(el("div", { class: "tarjeta aviso", text: "Desde este teléfono ya se envió una respuesta (" + yaEnviado + "). Solo se puede una vez: si te equivocaste, pide en la Dirección que te habiliten." }));
+    if (yaEnviado) {
+      var miResumen = null;
+      try { miResumen = localStorage.getItem("resumen_" + formId); } catch (e) {}
+      form.appendChild(el("div", { class: "tarjeta aviso" }, [
+        el("div", { text: "Desde este teléfono ya se envió una respuesta (" + yaEnviado + "). Solo se puede una vez: si te equivocaste, pide en la Dirección que te habiliten." }),
+        def.whats && miResumen ? botonWhats(miResumen) : null,
+      ]));
+    }
     form.appendChild(el("div", { class: "tarjeta" }, [el("label", { class: "rotulo", for: "nombre", text: "Tu nombre" }), nombre]));
 
     // La CURP se recuerda solo en el teléfono de quien contesta, y viaja cifrada dentro de la respuesta.
@@ -129,7 +174,22 @@
     var bloques = def.preguntas.map(function (p, i) {
       var caja = el("div", { class: "tarjeta" });
       var fs = el("fieldset", {}, [el("legend", { text: p.texto + (p.obligatoria ? "" : " (opcional)") })]);
-      if (p.tipo === "texto") {
+      if (p.tipo === "tareas") {
+        var nada = el("button", { type: "button", class: "suave", text: "No me toca ninguna de esta área" });
+        nada.addEventListener("click", function () {
+          caja.querySelectorAll("input.na").forEach(function (x) { x.checked = true; });
+          form.dispatchEvent(new Event("change"));
+        });
+        fs.appendChild(nada);
+        p.opciones.forEach(function (o, k) {
+          var op = function (valor, texto) {
+            return el("label", {}, [el("input", { type: "radio", class: valor, name: "q" + i + "_" + k, value: valor, "aria-label": o + ": " + texto }), el("span", { text: texto })]);
+          };
+          var motivo = el("textarea", { name: "m" + i + "_" + k, rows: "2", maxlength: "200", placeholder: "¿Por qué no se pudo?", "aria-label": "Motivo: " + o });
+          motivo.style.display = "none";
+          fs.appendChild(el("div", { class: "tarea", "data-t": i + "_" + k }, [el("div", { text: o }), el("div", { class: "trio" }, [op("si", "Sí lo hice"), op("no", "No pude"), op("na", "No me toca")]), motivo]));
+        });
+      } else if (p.tipo === "texto") {
         fs.appendChild(el("textarea", { name: "q" + i, rows: "2", maxlength: "500", "aria-label": p.texto }));
       } else {
         p.opciones.forEach(function (o) {
@@ -147,6 +207,10 @@
     function valorDe(i) {
       var p = def.preguntas[i];
       if (p.tipo === "texto") return form.querySelector("[name=q" + i + "]").value.trim();
+      if (p.tipo === "tareas") return p.opciones.map(function (o, k) {
+        var x = form.querySelector("[name=q" + i + "_" + k + "]:checked"), e = x ? x.value : "";
+        return { e: e, m: e === "no" ? form.querySelector("[name=m" + i + "_" + k + "]").value.trim() : "" };
+      });
       var marcadas = Array.prototype.slice.call(form.querySelectorAll("[name=q" + i + "]:checked")).map(function (x) { return x.value; });
       return p.tipo === "varias" ? marcadas : (marcadas[0] || "");
     }
@@ -161,8 +225,41 @@
     function ajustar() {
       var u = ultimaVisible();
       bloques.forEach(function (b, i) { b.style.display = i <= u ? "" : "none"; });
+      form.querySelectorAll(".tarea").forEach(function (t) {
+        t.querySelector("textarea").style.display = t.querySelector("input.no").checked ? "" : "none";
+        if (t.querySelector("input:checked")) t.classList.remove("falta");
+      });
     }
     form.addEventListener("change", ajustar);
+
+    // Los formularios de tareas son largos: lo marcado se guarda en el teléfono para seguir después.
+    var LLAVE = "avance_" + formId, conTareas = def.preguntas.some(function (p) { return p.tipo === "tareas"; });
+    function guardarAvance() {
+      if (!conTareas) return;
+      try { localStorage.setItem(LLAVE, JSON.stringify({ nombre: nombre.value, v: def.preguntas.map(function (p, i) { return valorDe(i); }) })); } catch (e) {}
+    }
+    if (conTareas) {
+      try {
+        var av = yaEnviado ? null : JSON.parse(localStorage.getItem(LLAVE) || "null");
+        if (av) {
+          if (def.personas.indexOf(av.nombre) !== -1) nombre.value = av.nombre;
+          def.preguntas.forEach(function (p, i) {
+            var v = av.v[i];
+            if (p.tipo === "tareas") (v || []).forEach(function (x, k) {
+              var r = x.e && form.querySelector("[name=q" + i + "_" + k + "][value=" + x.e + "]");
+              if (r) r.checked = true;
+              if (x.m) form.querySelector("[name=m" + i + "_" + k + "]").value = x.m;
+            });
+            else if (p.tipo === "texto") form.querySelector("[name=q" + i + "]").value = v || "";
+            else form.querySelectorAll("[name=q" + i + "]").forEach(function (x) { x.checked = [].concat(v || []).indexOf(x.value) !== -1; });
+          });
+        }
+      } catch (e) {}
+      form.addEventListener("change", guardarAvance);
+      form.addEventListener("input", guardarAvance);
+      form.insertBefore(el("div", { class: "tarjeta nota", text: "Puedes ir marcando durante el día: lo que llevas se guarda en este teléfono. Toca «Enviar» solo cuando termines." }), form.firstChild);
+      ajustar();
+    }
 
     var error = el("p", { class: "error", role: "alert" });
     var boton = el("button", { type: "submit", text: "Enviar" });
@@ -184,6 +281,18 @@
       var u = ultimaVisible(), r = {};
       for (var i = 0; i <= u; i++) {
         var p = def.preguntas[i], v = valorDe(i);
+        if (p.tipo === "tareas") {
+          var mal = -1;
+          form.querySelectorAll(".tarea").forEach(function (t) { t.classList.remove("falta"); });
+          for (var k = 0; k < v.length && mal < 0; k++) if (v[k].e ? (v[k].e === "no" && !v[k].m) : p.obligatoria) mal = k;
+          if (mal >= 0) {
+            var t = form.querySelector("[data-t='" + i + "_" + mal + "']");
+            t.classList.add("falta");
+            error.textContent = (v[mal].e ? "Escribe el motivo: " : "Falta marcar: ") + p.opciones[mal] + " (" + p.texto + ")";
+            t.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+          }
+        }
         if (p.obligatoria && (!v || !v.length)) {
           bloques[i].classList.add("falta");
           error.textContent = "Falta contestar: " + p.texto;
@@ -199,12 +308,14 @@
         await enviar(datos);
         try {
           localStorage.setItem("enviado_" + formId, nombre.value);
+          localStorage.removeItem(LLAVE);
+          if (def.whats) localStorage.setItem("resumen_" + formId, resumen(datos));
           if (curp && recordar.checked) localStorage.setItem("mis_datos", JSON.stringify({ nombre: nombre.value, curp: miCurp }));
           else if (curp) localStorage.removeItem("mis_datos");
         } catch (e) {}
         app.textContent = "";
         app.appendChild(encabezado());
-        app.appendChild(el("div", { class: "tarjeta aviso" }, [el("h1", { text: "✅ Respuesta enviada" }), el("p", { text: "Gracias, " + nombre.value + ". Ya puedes cerrar esta página." })]));
+        app.appendChild(el("div", { class: "tarjeta aviso" }, [el("h1", { text: "✅ Respuesta enviada" }), el("p", { text: "Gracias, " + nombre.value + (def.whats ? ". Falta un paso: toca el botón verde y, en WhatsApp, toca enviar." : ". Ya puedes cerrar esta página.") }), def.whats ? botonWhats(resumen(datos)) : null]));
         window.scrollTo(0, 0);
       } catch (e) {
         boton.disabled = false; boton.textContent = "Enviar";
